@@ -1,0 +1,17 @@
+{
+  "name": "doom-3d-retro-sci-fi-maze",
+  "version": "1.0.0",
+  "description": "Retro sci-fi maze explorer inspired by classic DOOM - First-person 3D browser game",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.168.0"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}

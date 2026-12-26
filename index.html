@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOOM 3D - Retro Sci-Fi Maze Explorer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    .hidden { display: none !important; }
+    body { overflow: hidden; background: #000; font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; }
+    #canvas-container { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    #ui-layer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .crosshair {
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 20px; height: 20px;
+      transform: translate(-50%, -50%);
+      border: 2px solid rgba(0, 255, 0, 0.8);
+      border-radius: 50%;
+      pointer-events: none;
+      box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+    }
+
+    .crosshair::after {
+      content: "";
+      position: absolute;
+      top: 50%; left: 50%;
+      width: 4px; height: 4px;
+      background: rgba(0, 255, 0, 0.9);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    #interact-prompt {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -70%);
+      color: #fff;
+      font-size: 18px;
+      font-weight: bold;
+      text-shadow: 0 0 10px rgba(255, 0, 0, 0.8);
+      background: rgba(0, 0, 0, 0.6);
+      padding: 10px 20px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 0, 0, 0.5);
+      display: none;
+      pointer-events: none;
+    }
+
+    #hud {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      padding: 20px;
+    }
+
+    .hud-panel {
+      position: absolute;
+      background: rgba(0, 0, 0, 0.7);
+      border: 2px solid rgba(0, 255, 0, 0.4);
+      border-radius: 8px;
+      padding: 15px;
+      color: #0f0;
+      font-family: "Courier New", monospace;
+      box-shadow: 0 0 20px rgba(0, 255, 0, 0.2);
+    }
+
+    #health-panel {
+      top: 20px; left: 20px;
+      width: 220px;
+    }
+
+    #energy-panel {
+      top: 90px; left: 20px;
+      width: 220px;
+    }
+
+    #objective-panel {
+      top: 20px; right: 20px;
+      width: 300px;
+      text-align: right;
+    }
+
+    #cards-panel {
+      bottom: 20px; left: 20px;
+      width: 200px;
+    }
+
+    #minimap {
+      bottom: 20px; right: 20px;
+      width: 180px; height: 180px;
+      border: 2px solid rgba(0, 255, 0, 0.4);
+      background: rgba(0, 0, 0, 0.8);
+      overflow: hidden;
+    }
+
+    .stat-label {
+      font-size: 14px;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .stat-bar {
+      width: 100%;
+      height: 12px;
+      background: rgba(0, 50, 0, 0.6);
+      border: 1px solid #0f0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0f0, #0a0);
+      width: 100%;
+      transition: width 0.3s;
+      box-shadow: 0 0 10px rgba(0, 255, 0, 0.6);
+    }
+
+    .stat-value {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: bold;
+    }
+
+    .objective-text {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 10px;
+      text-shadow: 0 0 8px rgba(0, 255, 0, 0.5);
+    }
+
+    .objective-sub {
+      font-size: 13px;
+      opacity: 0.8;
+    }
+
+    .card-slot {
+      display: flex;
+      align-items: center;
+      margin: 8px 0;
+      font-size: 14px;
+    }
+
+    .card-icon {
+      width: 24px; height: 24px;
+      margin-right: 8px;
+      border: 1px solid #0f0;
+      background: #000;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-icon.active {
+      background: #0f0;
+      color: #000;
+      box-shadow: 0 0 8px #0f0;
+    }
+
+    .minimap-canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Main Menu */
+    #main-menu {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      pointer-events: auto;
+    }
+
+    .menu-title {
+      color: #0f0;
+      font-size: 48px;
+      font-weight: bold;
+      margin-bottom: 40px;
+      text-shadow: 0 0 20px rgba(0, 255, 0, 0.6);
+      letter-spacing: 4px;
+    }
+
+    .menu-button {
+      background: rgba(0, 30, 0, 0.8);
+      border: 2px solid #0f0;
+      color: #0f0;
+      padding: 15px 40px;
+      font-size: 18px;
+      font-weight: bold;
+      margin: 10px 0;
+      cursor: pointer;
+      border-radius: 4px;
+      text-transform: uppercase;
+      transition: all 0.2s;
+      min-width: 200px;
+    }
+
+    .menu-button:hover {
+      background: #0f0;
+      color: #000;
+      box-shadow: 0 0 20px rgba(0, 255, 0, 0.6);
+    }
+
+    .menu-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #settings-panel, #controls-panel {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 101;
+      pointer-events: auto;
+      padding: 40px;
+    }
+
+    .setting-group {
+      margin: 20px 0;
+      width: 400px;
+    }
+
+    .setting-label {
+      color: #0f0;
+      font-size: 16px;
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    select, input[type="range"] {
+      width: 100%;
+      padding: 10px;
+      background: rgba(0, 50, 0, 0.6);
+      border: 1px solid #0f0;
+      color: #0f0;
+      font-family: inherit;
+      border-radius: 4px;
+    }
+
+    .back-button {
+      margin-top: 30px;
+    }
+
+    /* Pause Menu */
+    #pause-menu {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      pointer-events: auto;
+    }
+
+    /* Loading */
+    #loading-screen {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      color: #0f0;
+      font-family: monospace;
+    }
+
+    .loading-progress {
+      width: 400px;
+      height: 20px;
+      border: 2px solid #0f0;
+      margin-top: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .loading-fill {
+      height: 100%;
+      background: #0f0;
+      width: 0%;
+      transition: width 0.3s;
+      box-shadow: 0 0 10px #0f0;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="ui-layer">
+    <div class="crosshair"></div>
+    <div id="interact-prompt">[E] INTERACT</div>
+
+    <div id="hud" class="hidden">
+      <div class="hud-panel" id="health-panel">
+        <div class="stat-label">SYSTEM INTEGRITY</div>
+        <div class="stat-bar">
+          <div class="stat-fill" id="health-fill" style="width: 100%"></div>
+          <div class="stat-value" id="health-value">100%</div>
+        </div>
+      </div>
+      <div class="hud-panel" id="energy-panel">
+        <div class="stat-label">ENERGY CELLS</div>
+        <div class="stat-bar">
+          <div class="stat-fill" id="energy-fill" style="width: 100%"></div>
+          <div class="stat-value" id="energy-value">0/0</div>
+        </div>
+      </div>
+      <div class="hud-panel" id="objective-panel">
+        <div class="objective-text" id="objective-text">LOCATE EXTRACTION POINT</div>
+        <div class="objective-sub" id="objective-sub">Find the generator and activate it</div>
+      </div>
+      <div class="hud-panel" id="cards-panel">
+        <div class="stat-label">ACCESS CARDS</div>
+        <div id="cards-list"></div>
+      </div>
+      <div id="minimap">
+        <canvas class="minimap-canvas" id="minimap-canvas"></canvas>
+      </div>
+    </div>
+
+    <div id="main-menu">
+      <div class="menu-title">DOOM 3D</div>
+      <button class="menu-button" id="btn-new-game">NEW GAME</button>
+      <button class="menu-button" id="btn-continue">CONTINUE</button>
+      <button class="menu-button" id="btn-settings">SETTINGS</button>
+      <button class="menu-button" id="btn-controls">CONTROLS</button>
+      <button class="menu-button" id="btn-exit">EXIT</button>
+    </div>
+
+    <div id="settings-panel" class="hidden">
+      <div class="menu-title">SETTINGS</div>
+      <div class="setting-group">
+        <span class="setting-label">Graphics Quality</span>
+        <select id="graphics-quality">
+          <option value="low">Low</option>
+          <option value="medium" selected>Medium</option>
+          <option value="high">High</option>
+        </select>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">Mouse Sensitivity</span>
+        <input type="range" id="mouse-sensitivity" min="0.1" max="3.0" step="0.1" value="1.0">
+      </div>
+      <button class="menu-button back-button" id="btn-back-settings">BACK</button>
+    </div>
+
+    <div id="controls-panel" class="hidden">
+      <div class="menu-title">CONTROLS</div>
+      <div style="color: #0f0; font-family: monospace; text-align: left; line-height: 2;">
+        <div>WASD - Move</div>
+        <div>MOUSE - Look around</div>
+        <div>SHIFT - Sprint</div>
+        <div>SPACE - Jump</div>
+        <div>C - Crouch</div>
+        <div>E - Interact</div>
+        <div>ESC - Pause</div>
+      </div>
+      <button class="menu-button back-button" id="btn-back-controls">BACK</button>
+    </div>
+
+    <div id="pause-menu" class="hidden">
+      <div class="menu-title">PAUSED</div>
+      <button class="menu-button" id="btn-resume">RESUME</button>
+      <button class="menu-button" id="btn-settings-pause">SETTINGS</button>
+      <button class="menu-button" id="btn-restart">RESTART</button>
+      <button class="menu-button" id="btn-main-menu">MAIN MENU</button>
+    </div>
+
+    <div id="loading-screen" class="hidden">
+      <div style="font-size: 24px; font-weight: bold; margin-bottom: 20px;">INITIALIZING FACILITY...</div>
+      <div class="loading-progress">
+        <div class="loading-fill" id="loading-fill"></div>
+      </div>
+      <div id="loading-text" style="margin-top: 15px; font-size: 14px;">Loading assets...</div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
